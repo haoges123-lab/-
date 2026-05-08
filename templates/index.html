@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能血氧仪管理系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        .header {
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .header h1 { color: #2c3e50; font-size: 28px; margin-bottom: 10px; }
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .status.connected { background: #d4edda; color: #155724; }
+        .status.disconnected { background: #f8d7da; color: #721c24; }
+        .card {
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card-title {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .auth-section { text-align: center; }
+        .auth-code {
+            font-family: Consolas, monospace;
+            font-size: 48px;
+            font-weight: bold;
+            color: #667eea;
+            letter-spacing: 8px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: white;
+        }
+        .btn-primary { background: #667eea; }
+        .btn-primary:hover { background: #5568d3; }
+        .btn-primary:disabled { background: #a0a0a0; cursor: not-allowed; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .btn-success:disabled { background: #a0a0a0; cursor: not-allowed; }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-secondary:disabled { background: #a0a0a0; cursor: not-allowed; }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .data-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .data-item .label { color: #6c757d; font-size: 14px; margin-bottom: 5px; }
+        .data-item .value { font-size: 24px; font-weight: bold; color: #2c3e50; }
+        .data-item .unit { font-size: 12px; color: #6c757d; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: center; border-bottom: 1px solid #dee2e6; }
+        th { background: #667eea; color: white; font-weight: 600; }
+        tr:hover { background: #f8f9fa; }
+        .status-normal { color: #28a745; font-weight: bold; }
+        .status-abnormal { color: #dc3545; font-weight: bold; }
+        
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            text-align: center;
+            display: none;
+        }
+        .message.success { background: #d4edda; color: #155724; display: block; }
+        .message.error { background: #f8d7da; color: #721c24; display: block; }
+        .message.info { background: #cce5ff; color: #004085; display: block; }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .loading-overlay.show { display: flex; }
+        .loading-box {
+            background: white;
+            padding: 40px 60px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        .loading-box .spinner {
+            width: 50px;
+            height: 50px;
+            border-width: 5px;
+            margin: 0 auto 20px;
+        }
+        .loading-box p { font-size: 18px; color: #2c3e50; }
+        
+        @media (max-width: 600px) {
+            .auth-code { font-size: 32px; letter-spacing: 4px; }
+            .btn { width: 100%; }
+            table { font-size: 12px; }
+            th, td { padding: 8px 4px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-box">
+            <div class="spinner"></div>
+            <p id="loadingText">正在等待STM32上传数据...</p>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>智能血氧仪管理系统</h1>
+            <div id="status" class="status disconnected">● 检测中...</div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">身份码生成</div>
+            <div class="auth-section">
+                <div id="authCode" class="auth-code">------</div>
+                <div class="btn-group">
+                    <button id="unlockBtn" class="btn btn-primary" onclick="unlock()">
+                        ① 解锁状态
+                    </button>
+                    <button id="copyBtn" class="btn btn-secondary" onclick="copyAuthCode()" disabled>
+                        复制身份码
+                    </button>
+                </div>
+                <div id="message" class="message"></div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">血液检测数据</div>
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="label">红细胞 (RBC)</div>
+                    <div id="rbc" class="value">0.00</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">白细胞 (WBC)</div>
+                    <div id="wbc" class="value">0.00</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">血小板 (PLT)</div>
+                    <div id="plt" class="value">0.00</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">血糖 (GLU)</div>
+                    <div id="glu" class="value">0.00 <span class="unit">mmol/L</span></div>
+                </div>
+                <div class="data-item">
+                    <div class="label">血脂 (BL)</div>
+                    <div id="bl" class="value">0.00</div>
+                </div>
+                <div class="data-item">
+                    <div class="label">状态</div>
+                    <div id="statusText" class="value">-</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">历史记录</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>身份码</th>
+                        <th>红细胞</th>
+                        <th>白细胞</th>
+                        <th>血小板</th>
+                        <th>血糖</th>
+                        <th>血脂</th>
+                        <th>状态</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody id="records"></tbody>
+            </table>
+        </div>
+    </div>
+    
+    <script>
+        let currentAuthCode = '';
+        let isProcessing = false;
+        let pollTimer = null;
+        let lastDataTime = 0;
+        
+        function showLoading(text) {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingOverlay').classList.add('show');
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('show');
+        }
+        
+        function showMessage(text, type) {
+            const msg = document.getElementById('message');
+            msg.textContent = text;
+            msg.className = 'message ' + type;
+            setTimeout(() => { msg.className = 'message'; }, 5000);
+        }
+        
+        function setButtonsDisabled(disabled) {
+            document.getElementById('unlockBtn').disabled = disabled;
+            document.getElementById('copyBtn').disabled = disabled || !currentAuthCode;
+        }
+        
+        function checkStatus() {
+            fetch('/api/status')
+                .then(res => res.json())
+                .then(data => {
+                    const statusEl = document.getElementById('status');
+                    if (data.online) {
+                        statusEl.className = 'status connected';
+                        statusEl.textContent = '● 设备在线';
+                        setButtonsDisabled(false);
+                    } else {
+                        statusEl.className = 'status disconnected';
+                        statusEl.textContent = '● 设备不在线';
+                        setButtonsDisabled(true);
+                    }
+                });
+        }
+        
+        function unlock() {
+            if (isProcessing) return;
+            isProcessing = true;
+            setButtonsDisabled(true);
+            
+            showLoading('正在触发STM32上传数据...');
+            
+            fetch('/api/unlock', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    hideLoading();
+                    if (data.success) {
+                        currentAuthCode = data.auth_code;
+                        document.getElementById('authCode').textContent = data.auth_code;
+                        document.getElementById('copyBtn').disabled = false;
+                        document.getElementById('unlockBtn').innerHTML = '<span class="spinner"></span>等待数据...';
+                        document.getElementById('unlockBtn').disabled = true;
+                        showMessage('指令已下发，请等待STM32上传数据...', 'info');
+                        pollForData();
+                    } else {
+                        isProcessing = false;
+                        setButtonsDisabled(false);
+                        showMessage(data.message, 'error');
+                    }
+                })
+                .catch(err => {
+                    hideLoading();
+                    isProcessing = false;
+                    setButtonsDisabled(false);
+                    showMessage('网络错误', 'error');
+                });
+        }
+        
+        function pollForData() {
+            let pollCount = 0;
+            const maxPolls = 60;
+            
+            pollTimer = setInterval(() => {
+                pollCount++;
+                fetch('/api/poll', { method: 'POST' })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success && data.data && data.data.rbc) {
+                            if (data.data.time > lastDataTime) {
+                                lastDataTime = data.data.time;
+                                clearInterval(pollTimer);
+                                pollTimer = null;
+                                updateDataDisplay(data.data);
+                                showMessage('数据已接收，正在保存...', 'info');
+                                setTimeout(() => { saveData(data.data); }, 500);
+                            }
+                        }
+                        
+                        if (pollCount >= maxPolls && !pollTimer) {
+                            hideLoading();
+                            clearInterval(pollTimer);
+                            pollTimer = null;
+                            isProcessing = false;
+                            setButtonsDisabled(false);
+                            document.getElementById('unlockBtn').innerHTML = '① 解锁状态';
+                            showMessage('等待超时，请检查STM32是否正常工作', 'error');
+                        }
+                    });
+            }, 2000);
+        }
+        
+        function saveData(data) {
+            fetch('/api/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ auth_code: currentAuthCode, data: data })
+            })
+            .then(res => res.json())
+            .then(result => {
+                hideLoading();
+                if (result.success) {
+                    showMessage('数据保存成功！', 'success');
+                    resetUI();
+                    loadRecords();
+                } else {
+                    showMessage(result.message, 'error');
+                    isProcessing = false;
+                    setButtonsDisabled(false);
+                    document.getElementById('unlockBtn').innerHTML = '① 解锁状态';
+                }
+            })
+            .catch(err => {
+                hideLoading();
+                isProcessing = false;
+                setButtonsDisabled(false);
+                document.getElementById('unlockBtn').innerHTML = '① 解锁状态';
+                showMessage('保存失败', 'error');
+            });
+        }
+        
+        function updateDataDisplay(data) {
+            document.getElementById('rbc').innerHTML = parseFloat(data.rbc || 0).toFixed(2);
+            document.getElementById('wbc').innerHTML = parseFloat(data.wbc || 0).toFixed(2);
+            document.getElementById('plt').innerHTML = parseFloat(data.plt || 0).toFixed(2);
+            document.getElementById('glu').innerHTML = parseFloat(data.glu || 0).toFixed(2) + ' <span class="unit">mmol/L</span>';
+            document.getElementById('bl').innerHTML = parseFloat(data.bl || 0).toFixed(2);
+            const statusEl = document.getElementById('statusText');
+            statusEl.textContent = data.lei ? '异常' : '正常';
+            statusEl.className = data.lei ? 'value status-abnormal' : 'value status-normal';
+        }
+        
+        function copyAuthCode() {
+            if (currentAuthCode) {
+                navigator.clipboard.writeText(currentAuthCode).then(() => {
+                    showMessage('身份码已复制！', 'success');
+                });
+            }
+        }
+        
+        function resetUI() {
+            currentAuthCode = '';
+            isProcessing = false;
+            lastDataTime = 0;
+            document.getElementById('authCode').textContent = '------';
+            document.getElementById('copyBtn').disabled = true;
+            document.getElementById('unlockBtn').disabled = false;
+            document.getElementById('unlockBtn').innerHTML = '① 解锁状态';
+            document.getElementById('rbc').innerHTML = '0.00';
+            document.getElementById('wbc').innerHTML = '0.00';
+            document.getElementById('plt').innerHTML = '0.00';
+            document.getElementById('glu').innerHTML = '0.00 <span class="unit">mmol/L</span>';
+            document.getElementById('bl').innerHTML = '0.00';
+            document.getElementById('statusText').textContent = '-';
+            document.getElementById('statusText').className = 'value';
+        }
+        
+        function loadRecords() {
+            fetch('/api/records')
+                .then(res => res.json())
+                .then(data => {
+                    const tbody = document.getElementById('records');
+                    tbody.innerHTML = '';
+                    data.forEach(row => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td style="font-family: Consolas; font-weight: bold; color: #667eea;">${row.auth_code}</td>
+                            <td>${parseFloat(row.rbc || 0).toFixed(2)}</td>
+                            <td>${parseFloat(row.wbc || 0).toFixed(2)}</td>
+                            <td>${parseFloat(row.plt || 0).toFixed(2)}</td>
+                            <td>${parseFloat(row.glu || 0).toFixed(2)}</td>
+                            <td>${parseFloat(row.bl || 0).toFixed(2)}</td>
+                            <td class="${row.status === '正常' ? 'status-normal' : 'status-abnormal'}">${row.status}</td>
+                            <td>${row.create_time}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                });
+        }
+        
+        checkStatus();
+        setInterval(checkStatus, 10000);
+        loadRecords();
+    </script>
+</body>
+</html>

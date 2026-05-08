@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上传数据 - 智能血液采样与检测系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .identity-code {
+            font-size: 32px;
+            font-weight: 700;
+            color: #667eea;
+            letter-spacing: 6px;
+            font-family: Consolas, monospace;
+        }
+        .identity-section {
+            background: #fff3cd;
+            border: 2px dashed #ffc107;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .copy-btn {
+            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            width: auto;
+            padding: 10px 20px;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+        .btn-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        .history-table th {
+            background: #667eea;
+            color: white;
+            padding: 10px;
+            text-align: left;
+        }
+        .history-table td {
+            padding: 10px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .history-table tr:hover {
+            background: #f8f9fa;
+        }
+        .status-normal { color: #28a745; font-weight: bold; }
+        .status-abnormal { color: #dc3545; font-weight: bold; }
+        .btn-upload:disabled {
+            background: #28a745 !important;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container upload-container">
+        <div class="header">
+            <h1>血液数据上传</h1>
+            <div class="user-info">
+                <span id="userDisplay"></span>
+                <button onclick="handleLogout()" style="width:auto;padding:8px 15px;font-size:12px;margin-left:10px;">退出</button>
+            </div>
+        </div>
+
+        <div class="nav-buttons" style="margin-bottom:20px;">
+            <button onclick="goTo('upload')" style="background:#667eea;">上传数据</button>
+            <button onclick="goTo('search')" style="background:#9b59b6;">查询结果</button>
+        </div>
+
+        <!-- 连接状态和解锁面板 -->
+        <div class="status-panel">
+            <div class="status-row">
+                <span class="status-label">连接状态</span>
+                <div class="status-value">
+                    <div id="connDot" class="status-dot disconnected"></div>
+                    <span id="connText">检测中...</span>
+                </div>
+            </div>
+
+            <div class="status-row">
+                <span class="status-label">解锁设备</span>
+                <div class="btn-row">
+                    <button id="unlockBtn" class="btn-unlock" onclick="handleUnlock()" style="width:auto;padding:12px 25px;">
+                        将数据上传
+                    </button>
+                    <button id="continueBtn" class="btn-unlock" onclick="handleContinue()" style="display:none;width:auto;padding:12px 25px;background:linear-gradient(135deg, #28a745 0%, #28b56a 100%);">
+                        继续上传
+                    </button>
+                    <button id="copyBtn" class="copy-btn" onclick="copyIdentityCode()" style="display:none;">复制身份码</button>
+                </div>
+            </div>
+
+            <div id="identitySection" class="identity-section" style="display:none;">
+                <div style="margin-bottom:10px;color:#856404;">请妥善保管此身份码，用于后续查询</div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
+                    <div id="identityCodeDisplay" class="identity-code">--------</div>
+                    <button id="copyBtn" class="copy-btn" onclick="copyIdentityCode()">复制身份码</button>
+                    <button id="continueBtn" class="copy-btn" onclick="handleContinue()" style="display:none;background:linear-gradient(135deg, #28a745 0%, #28b56a 100%);">继续上传</button>
+                </div>
+            </div>
+
+            <button id="uploadBtn" class="btn-upload" onclick="handleUpload()" style="display:none;width:100%;">
+                上传并保存数据
+            </button>
+        </div>
+
+        <!-- 数据显示区域 -->
+        <div id="dataDisplay" class="data-display" style="display:none;">
+            <div class="data-title">本次上传数据</div>
+            <div class="data-grid">
+                <div class="data-item">
+                    <label>红细胞计数 (RBC)</label>
+                    <div class="value" id="rbcValue">-</div>
+                    <div class="unit">×10¹²/L</div>
+                </div>
+                <div class="data-item">
+                    <label>白细胞计数 (WBC)</label>
+                    <div class="value" id="wbcValue">-</div>
+                    <div class="unit">×10⁹/L</div>
+                </div>
+                <div class="data-item">
+                    <label>血小板计数 (PLT)</label>
+                    <div class="value" id="pltValue">-</div>
+                    <div class="unit">×10⁹/L</div>
+                </div>
+                <div class="data-item">
+                    <label>血糖 (GLU)</label>
+                    <div class="value" id="gluValue">-</div>
+                    <div class="unit">mmol/L</div>
+                </div>
+                <div class="data-item">
+                    <label>总胆固醇 (TC)</label>
+                    <div class="value" id="blValue">-</div>
+                    <div class="unit">mmol/L</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="message" class="error" style="text-align:center;margin-top:15px;"></div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay">
+        <div style="text-align:center;">
+            <div class="spinner"></div>
+            <div class="loading-text">处理中...</div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        let currentIdentityCode = null;
+        let isUnlocked = false;
+        let pollTimer = null;
+        let lastDataTime = 0;
+
+        window.onload = async function() {
+            const user = await getCurrentUser();
+            if (user) {
+                document.getElementById('userDisplay').textContent =
+                    `${user.name} (${user.gender === 'male' ? '男' : '女'}, ${user.age}岁)`;
+                checkConnectionStatus();
+                setInterval(checkConnectionStatus, 10000);
+            }
+        };
+
+        function checkConnectionStatus() {
+            fetch('/api/connection-status', { credentials: 'include' })
+                .then(res => res.json())
+                .then(data => {
+                    const connDot = document.getElementById('connDot');
+                    const connText = document.getElementById('connText');
+                    const unlockBtn = document.getElementById('unlockBtn');
+
+                    if (data.connected) {
+                        connDot.className = 'status-dot connected';
+                        connText.textContent = '设备在线';
+                        unlockBtn.disabled = false;
+                    } else {
+                        connDot.className = 'status-dot disconnected';
+                        connText.textContent = '设备离线';
+                        unlockBtn.disabled = true;
+                    }
+                })
+                .catch(() => {
+                    document.getElementById('connDot').className = 'status-dot disconnected';
+                    document.getElementById('connText').textContent = '检测失败';
+                });
+        }
+
+        async function handleUnlock() {
+            const msgEl = document.getElementById('message');
+            msgEl.textContent = '';
+            msgEl.className = 'error';
+
+            showLoading('正在解锁设备...');
+
+            try {
+                const result = await fetch('/api/unlock', {
+                    method: 'POST',
+                    credentials: 'include'
+                }).then(res => res.json());
+
+                hideLoading();
+
+                if (result.success) {
+                    currentIdentityCode = result.identity_code;
+                    isUnlocked = true;
+
+                    document.getElementById('identityCodeDisplay').textContent = currentIdentityCode;
+                    document.getElementById('identitySection').style.display = 'block';
+                    document.getElementById('copyBtn').style.display = 'inline-block';
+                    document.getElementById('uploadBtn').style.display = 'block';
+
+                    // 隐藏解锁按钮，显示继续上传按钮
+                    document.getElementById('unlockBtn').style.display = 'none';
+                    document.getElementById('continueBtn').style.display = 'inline-block';
+
+                    showMessage('解锁成功，请等待STM32上传数据（约10-30秒）', 'info');
+
+                    startPolling();
+                } else {
+                    showMessage(result.message || '解锁失败', 'error');
+                }
+            } catch (e) {
+                hideLoading();
+                showMessage('网络错误', 'error');
+            }
+        }
+
+        function startPolling() {
+            let pollCount = 0;
+            const maxPolls = 60;
+
+            pollTimer = setInterval(async () => {
+                pollCount++;
+
+                try {
+                    const result = await fetch('/api/poll', {
+                        method: 'POST',
+                        credentials: 'include'
+                    }).then(res => res.json());
+
+                    if (result.success && result.data && result.data.rbc) {
+                        if (result.data.time > lastDataTime) {
+                            lastDataTime = result.data.time;
+                            clearInterval(pollTimer);
+                            pollTimer = null;
+
+                            showMessage('数据已就绪，点击"上传并保存"按钮', 'info');
+                            document.getElementById('uploadBtn').disabled = false;
+                            document.getElementById('uploadBtn').textContent = '上传并保存数据';
+                            displayUploadedData(result.data);
+                        }
+                    }
+                } catch (e) {
+                    console.error('Poll error:', e);
+                }
+
+                if (pollCount >= maxPolls && pollTimer) {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
+                    showMessage('等待超时，请检查STM32是否正常工作', 'error');
+                    resetUI();
+                }
+            }, 2000);
+        }
+
+        async function handleUpload() {
+            if (!isUnlocked || !currentIdentityCode) {
+                showMessage('请先解锁设备');
+                return;
+            }
+
+            const uploadBtn = document.getElementById('uploadBtn');
+            const msgEl = document.getElementById('message');
+            msgEl.textContent = '';
+            msgEl.className = 'error';
+
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = '上传中...';
+            showLoading('正在上传数据...');
+
+            try {
+                const result = await fetch('/api/upload', {
+                    method: 'POST',
+                    credentials: 'include'
+                }).then(res => res.json());
+
+                hideLoading();
+
+                if (result.success) {
+                    showMessage('上传成功', 'success');
+                    displayUploadedData(result.data);
+                    // 显示继续上传按钮
+                    document.getElementById('continueBtn').style.display = 'inline-block';
+                    // 按钮显示上传完成且禁用
+                    uploadBtn.disabled = true;
+                    uploadBtn.textContent = '上传完成';
+                } else {
+                    uploadBtn.disabled = false;
+                    uploadBtn.textContent = '上传并保存数据';
+                    showMessage(result.message || '上传失败', 'error');
+                }
+            } catch (e) {
+                hideLoading();
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = '上传并保存数据';
+                showMessage('上传失败', 'error');
+            }
+        }
+
+        function displayUploadedData(data) {
+            const dataDisplay = document.getElementById('dataDisplay');
+            document.getElementById('rbcValue').textContent = parseFloat(data.rbc || 0).toFixed(2);
+            document.getElementById('wbcValue').textContent = parseFloat(data.wbc || 0).toFixed(2);
+            document.getElementById('pltValue').textContent = parseFloat(data.plt || 0).toFixed(2);
+            document.getElementById('gluValue').textContent = parseFloat(data.glu || 0).toFixed(2);
+            document.getElementById('blValue').textContent = parseFloat(data.bl || 0).toFixed(2);
+            dataDisplay.style.display = 'block';
+        }
+
+        function copyIdentityCode() {
+            if (currentIdentityCode) {
+                navigator.clipboard.writeText(currentIdentityCode).then(() => {
+                    showMessage('身份码已复制', 'success');
+                });
+            }
+        }
+
+        function handleContinue() {
+            // 重置状态，开始新一轮上传
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+
+            isUnlocked = false;
+            lastDataTime = 0;
+            currentIdentityCode = null;
+
+            // 隐藏继续上传，显示解锁按钮
+            document.getElementById('continueBtn').style.display = 'none';
+            document.getElementById('unlockBtn').style.display = 'inline-block';
+            document.getElementById('unlockBtn').disabled = false;
+            document.getElementById('unlockBtn').textContent = '将数据上传';
+
+            document.getElementById('identitySection').style.display = 'none';
+            document.getElementById('copyBtn').style.display = 'none';
+            document.getElementById('uploadBtn').style.display = 'none';
+            document.getElementById('uploadBtn').disabled = false;
+            document.getElementById('uploadBtn').textContent = '上传并保存数据';
+            document.getElementById('dataDisplay').style.display = 'none';
+        }
+
+        function resetUI() {
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+
+            currentIdentityCode = null;
+            isUnlocked = false;
+            lastDataTime = 0;
+
+            document.getElementById('identitySection').style.display = 'none';
+            document.getElementById('copyBtn').style.display = 'none';
+            document.getElementById('uploadBtn').style.display = 'none';
+            document.getElementById('uploadBtn').disabled = false;
+            document.getElementById('uploadBtn').textContent = '上传并保存数据';
+
+            const unlockBtn = document.getElementById('unlockBtn');
+            unlockBtn.textContent = '将数据上传';
+            unlockBtn.disabled = false;
+
+            document.getElementById('dataDisplay').style.display = 'none';
+        }
+
+        function showMessage(msg, type) {
+            const msgEl = document.getElementById('message');
+            msgEl.textContent = msg;
+            msgEl.className = type === 'error' ? 'error' : 'success';
+            msgEl.style.display = 'block';
+
+            setTimeout(() => {
+                msgEl.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

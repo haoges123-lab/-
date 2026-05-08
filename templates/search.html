@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>查询结果 - 智能血液采样与检测系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .search-container {
+            max-width: 1100px;
+        }
+        .result-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr 280px;
+            gap: 20px;
+        }
+        .result-data-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 15px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .result-data-item .label {
+            color: #666;
+            font-weight: 500;
+        }
+        .result-data-item .value {
+            font-weight: 700;
+            color: #333;
+        }
+        .result-data-item.abnormal {
+            background: #fff5f5;
+            border-left: 4px solid #dc3545;
+        }
+        .result-data-item.abnormal .value {
+            color: #dc3545;
+        }
+        .result-data-item.normal {
+            background: #f0fff4;
+            border-left: 4px solid #28a745;
+        }
+        .result-data-item.normal .value {
+            color: #28a745;
+        }
+        .radar-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 280px;
+        }
+        .reference-item {
+            background: white;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .reference-item .name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .reference-item .range {
+            color: #888;
+            font-size: 13px;
+        }
+        .ai-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            line-height: 1.9;
+            color: #333;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .btn-analyze {
+            background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+            width: auto;
+            padding: 12px 30px;
+        }
+        .btn-analyze:disabled {
+            background: #ccc;
+        }
+        .analyzing {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .btn-assistant {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            width: auto;
+            padding: 12px 30px;
+            margin-left: 10px;
+        }
+        .btn-row {
+            display: flex;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        /* 智能助手弹窗样式 */
+        .assistant-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .assistant-modal.active {
+            display: flex;
+        }
+        .assistant-panel {
+            background: white;
+            border-radius: 20px;
+            width: 95%;
+            max-width: 700px;
+            height: 80vh;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .assistant-header {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .assistant-header h3 {
+            margin: 0;
+            font-size: 18px;
+        }
+        .assistant-close {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .assistant-close:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        .assistant-body {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f5f7fa;
+        }
+        .assistant-message {
+            margin-bottom: 15px;
+            display: flex;
+        }
+        .assistant-message.user {
+            justify-content: flex-end;
+        }
+        .assistant-message.ai {
+            justify-content: flex-start;
+        }
+        .message-bubble {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .assistant-message.user .message-bubble {
+            background: #667eea;
+            color: white;
+            border-bottom-right-radius: 5px;
+        }
+        .assistant-message.ai .message-bubble {
+            background: white;
+            color: #333;
+            border-bottom-left-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .assistant-footer {
+            padding: 15px 20px;
+            background: white;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+        }
+        .assistant-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 15px;
+            resize: none;
+            font-family: inherit;
+        }
+        .assistant-input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        .assistant-send {
+            width: auto;
+            padding: 12px 25px;
+            border-radius: 25px;
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            font-size: 15px;
+        }
+        .quick-questions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .quick-btn {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .quick-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 15px;
+        }
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #999;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-8px); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container upload-container search-container">
+        <div class="header">
+            <h1>检测结果查询</h1>
+            <div class="user-info">
+                <span id="userDisplay"></span>
+                <button onclick="handleLogout()" style="width:auto;padding:8px 15px;font-size:12px;margin-left:10px;">退出</button>
+            </div>
+        </div>
+
+        <div class="nav-buttons" style="margin-bottom:20px;">
+            <button onclick="goTo('upload')" style="background:#667eea;">上传数据</button>
+            <button onclick="goTo('search')" style="background:#9b59b6;">查询结果</button>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="请输入8位身份码" maxlength="8">
+            <button onclick="handleSearch()">搜索</button>
+        </div>
+
+        <div id="message" class="error" style="text-align:center;"></div>
+
+        <div id="notFound" class="not-found" style="display:none;">
+            未找到该身份码的记录
+        </div>
+
+        <div id="resultContent" class="result-panel" style="display:none;">
+            <div class="result-layout">
+                <!-- 左侧：数据列表 -->
+                <div class="result-section">
+                    <div class="section-title">用户信息</div>
+                    <div id="resultUserInfo" style="margin-bottom:20px;color:#666;padding:10px;background:#f8f9fa;border-radius:8px;"></div>
+
+                    <div class="section-title">血液检测数据</div>
+                    <div class="result-data-list">
+                        <div id="rbcItem" class="result-data-item">
+                            <span class="label">红细胞计数 (RBC)</span>
+                            <span class="value">-</span>
+                        </div>
+                        <div id="wbcItem" class="result-data-item">
+                            <span class="label">白细胞计数 (WBC)</span>
+                            <span class="value">-</span>
+                        </div>
+                        <div id="pltItem" class="result-data-item">
+                            <span class="label">血小板计数 (PLT)</span>
+                            <span class="value">-</span>
+                        </div>
+                        <div id="gluItem" class="result-data-item">
+                            <span class="label">血糖 (GLU)</span>
+                            <span class="value">-</span>
+                        </div>
+                        <div id="blItem" class="result-data-item">
+                            <span class="label">总胆固醇 (TC)</span>
+                            <span class="value">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 中间：雷达图 -->
+                <div class="result-section">
+                    <div class="section-title">指标雷达图</div>
+                    <div class="radar-container">
+                        <canvas id="radarCanvas" width="280" height="280"></canvas>
+                    </div>
+                </div>
+
+                <!-- 右侧：参考指标 -->
+                <div class="result-section">
+                    <div class="section-title">参考指标</div>
+                    <div class="reference-list">
+                        <div class="reference-item">
+                            <div class="name">红细胞 (RBC)</div>
+                            <div class="range">男: (4.0~5.5)×10¹²/L<br>女: (3.5~5.0)×10¹²/L</div>
+                        </div>
+                        <div class="reference-item">
+                            <div class="name">白细胞 (WBC)</div>
+                            <div class="range">(4.0~10.0)×10⁹/L</div>
+                        </div>
+                        <div class="reference-item">
+                            <div class="name">血小板 (PLT)</div>
+                            <div class="range">(100~300)×10⁹/L</div>
+                        </div>
+                        <div class="reference-item">
+                            <div class="name">血糖 (GLU)</div>
+                            <div class="range">3.9~6.1 mmol/L</div>
+                        </div>
+                        <div class="reference-item">
+                            <div class="name">总胆固醇 (TC)</div>
+                            <div class="range">2.8~5.9 mmol/L</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI分析区域 - 始终显示 -->
+        <div id="aiSection" class="ai-analysis" style="margin-top:20px;">
+            <div class="section-title">AI 健康分析报告</div>
+            <div class="btn-row">
+                <button id="analyzeBtn" class="btn-analyze" onclick="handleAIAnalyze()">
+                    开始AI分析
+                </button>
+                <button id="assistantBtn" class="btn-assistant" onclick="openAssistant()">
+                    智能助手
+                </button>
+            </div>
+            <div id="aiContent" class="ai-content" style="margin-top:15px;display:none;"></div>
+        </div>
+    </div>
+
+    <!-- 智能助手弹窗 -->
+    <div id="assistantModal" class="assistant-modal">
+        <div class="assistant-panel">
+            <div class="assistant-header">
+                <h3>医疗智能助手</h3>
+                <button class="assistant-close" onclick="closeAssistant()">×</button>
+            </div>
+            <div id="assistantBody" class="assistant-body">
+                <div class="quick-questions">
+                    <button class="quick-btn" onclick="sendQuickQuestion('血糖偏高应该如何饮食？')">血糖偏高饮食</button>
+                    <button class="quick-btn" onclick="sendQuickQuestion('红细胞偏低是什么原因？')">红细胞偏低原因</button>
+                    <button class="quick-btn" onclick="sendQuickQuestion('白细胞偏高意味着什么？')">白细胞偏高含义</button>
+                    <button class="quick-btn" onclick="sendQuickQuestion('如何提升免疫力？')">如何提升免疫力</button>
+                    <button class="quick-btn" onclick="sendQuickQuestion('总胆固醇偏高应该注意什么？')">总胆固醇偏高注意</button>
+                    <button class="quick-btn" onclick="sendQuickQuestion('血小板偏低需要注意什么？')">血小板偏低注意</button>
+                </div>
+                <div id="chatMessages"></div>
+            </div>
+            <div class="assistant-footer">
+                <textarea id="assistantInput" class="assistant-input" placeholder="请输入您的健康问题..." rows="1"></textarea>
+                <button class="assistant-send" onclick="sendAssistantMessage()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay">
+        <div style="text-align:center;">
+            <div class="spinner"></div>
+            <div class="loading-text">处理中...</div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        let currentRecord = null;
+
+        window.onload = async function() {
+            const user = await getCurrentUser();
+            if (user) {
+                document.getElementById('userDisplay').textContent =
+                    `${user.name} (${user.gender === 'male' ? '男' : '女'}, ${user.age}岁)`;
+            }
+        };
+
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSearch();
+            }
+        });
+
+        async function handleSearch() {
+            const identityCode = document.getElementById('searchInput').value.trim().toUpperCase();
+            const msgEl = document.getElementById('message');
+            msgEl.textContent = '';
+            msgEl.className = 'error';
+            msgEl.style.display = 'none';
+
+            if (!identityCode || identityCode.length !== 8) {
+                msgEl.textContent = '请输入正确的8位身份码';
+                msgEl.style.display = 'block';
+                return;
+            }
+
+            showLoading('搜索中...');
+
+            try {
+                const result = await fetch(`/api/record/${identityCode}`, {
+                    credentials: 'include'
+                }).then(res => res.json());
+
+                hideLoading();
+
+                if (result.success) {
+                    currentRecord = result;
+                    displaySearchResult(result);
+                } else {
+                    document.getElementById('notFound').style.display = 'block';
+                    document.getElementById('resultContent').style.display = 'none';
+                    document.getElementById('aiSection').style.display = 'none';
+                }
+            } catch (e) {
+                hideLoading();
+                msgEl.textContent = '查询失败';
+                msgEl.style.display = 'block';
+            }
+        }
+
+        function displaySearchResult(result) {
+            document.getElementById('notFound').style.display = 'none';
+            document.getElementById('resultContent').style.display = 'block';
+
+            const data = result.record;
+            const ref = result.reference;
+            const gender = data.user_gender || 'male';
+
+            // 用户信息
+            document.getElementById('resultUserInfo').innerHTML =
+                `<strong>姓名:</strong> ${data.user_name || '未知'} &nbsp;&nbsp;
+                 <strong>性别:</strong> ${gender === 'male' ? '男' : '女'} &nbsp;&nbsp;
+                 <strong>年龄:</strong> ${data.user_age || '未知'}&nbsp;&nbsp;
+                 <strong>上传时间:</strong> ${data.created_at}`;
+
+            // 数据项
+            displayDataItem('rbc', data.rbc, ref.rbc, '×10¹²/L');
+            displayDataItem('wbc', data.wbc, ref.wbc, '×10⁹/L');
+            displayDataItem('plt', data.plt, ref.plt, '×10⁹/L');
+            displayDataItem('glu', data.glu, ref.glu, 'mmol/L');
+            displayDataItem('bl', data.bl, ref.bl, 'mmol/L');
+
+            // 更新雷达图
+            updateRadarChart(data, ref, gender);
+
+            // 清空AI分析
+            document.getElementById('aiContent').style.display = 'none';
+            document.getElementById('aiContent').textContent = '';
+            document.getElementById('analyzeBtn').disabled = false;
+            document.getElementById('analyzeBtn').innerHTML = '开始AI分析';
+        }
+
+        function displayDataItem(key, value, range, unit) {
+            const el = document.getElementById(`${key}Item`);
+            const valueEl = el.querySelector('.value');
+
+            valueEl.textContent = `${parseFloat(value).toFixed(2)} ${unit}`;
+
+            const isAbnormal = value < range[0] || value > range[1];
+            el.className = `result-data-item ${isAbnormal ? 'abnormal' : 'normal'}`;
+        }
+
+        function updateRadarChart(data, ref, gender) {
+            const canvas = document.getElementById('radarCanvas');
+            const ctx = canvas.getContext('2d');
+            const labels = ['红细胞', '白细胞', '血小板', '血糖', '总胆固醇'];
+
+            // 计算归一化值
+            const maxValues = [6, 15, 10, 10, 7];
+            const rawValues = [data.rbc, data.wbc, data.plt / 30, data.glu, data.bl];
+            const values = rawValues.map((v, i) => Math.min(v / maxValues[i], 1));
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = Math.min(centerX, centerY) - 50;
+
+            // 绘制背景五边形
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 1; i <= 5; i++) {
+                const r = radius * i / 5;
+                ctx.beginPath();
+                for (let j = 0; j < 5; j++) {
+                    const angle = (Math.PI * 2 * j / 5) - Math.PI / 2;
+                    const x = centerX + r * Math.cos(angle);
+                    const y = centerY + r * Math.sin(angle);
+                    if (j === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.stroke();
+            }
+
+            // 绘制轴线
+            ctx.strokeStyle = '#ccc';
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI * 2 * i / 5) - Math.PI / 2;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX + radius * Math.cos(angle), centerY + radius * Math.sin(angle));
+                ctx.stroke();
+            }
+
+            // 绘制标签
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Microsoft YaHei';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI * 2 * i / 5) - Math.PI / 2;
+                const x = centerX + (radius + 25) * Math.cos(angle);
+                const y = centerY + (radius + 25) * Math.sin(angle);
+                ctx.fillText(labels[i], x, y);
+            }
+
+            // 绘制数据区域
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.25)';
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI * 2 * i / 5) - Math.PI / 2;
+                const x = centerX + radius * values[i] * Math.cos(angle);
+                const y = centerY + radius * values[i] * Math.sin(angle);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 绘制数据点
+            ctx.fillStyle = '#667eea';
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI * 2 * i / 5) - Math.PI / 2;
+                const x = centerX + radius * values[i] * Math.cos(angle);
+                const y = centerY + radius * values[i] * Math.sin(angle);
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        async function handleAIAnalyze() {
+            if (!currentRecord) {
+                return;
+            }
+
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const aiContent = document.getElementById('aiContent');
+            const identityCode = document.getElementById('searchInput').value.trim().toUpperCase();
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="analyzing"></span>AI分析中...';
+            aiContent.style.display = 'block';
+            aiContent.textContent = '正在分析您的血液检测数据，请稍候...';
+
+            try {
+                const result = await fetch('/api/ai-analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ identity_code: identityCode })
+                }).then(res => res.json());
+
+                if (result.success) {
+                    aiContent.textContent = result.analysis;
+                } else {
+                    aiContent.textContent = '分析失败: ' + result.message;
+                }
+            } catch (e) {
+                aiContent.textContent = '分析请求失败';
+            }
+
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '重新分析';
+        }
+
+        // ==================== 智能助手功能 ====================
+        let chatHistory = [];
+        let isAiTyping = false;
+
+        function openAssistant() {
+            document.getElementById('assistantModal').classList.add('active');
+            if (chatHistory.length === 0) {
+                addAiMessage('您好！我是医疗智能助手，可以为您提供以下帮助：\n\n• 血液检测指标解读\n• 健康饮食建议\n• 疾病预防咨询\n• 生活习惯指导\n• 用药注意事项\n\n请选择上方快捷问题，或直接输入您想咨询的健康问题。');
+            }
+        }
+
+        function closeAssistant() {
+            document.getElementById('assistantModal').classList.remove('active');
+        }
+
+        function addUserMessage(text) {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'assistant-message user';
+            div.innerHTML = `<div class="message-bubble">${escapeHtml(text)}</div>`;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+        }
+
+        function addAiMessage(text) {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'assistant-message ai';
+            div.innerHTML = `<div class="message-bubble">${escapeHtml(text)}</div>`;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+        }
+
+        function addTypingIndicator() {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'assistant-message ai';
+            div.id = 'typingIndicator';
+            div.innerHTML = `
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typingIndicator');
+            if (indicator) indicator.remove();
+        }
+
+        function scrollToBottom() {
+            const body = document.getElementById('assistantBody');
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendAssistantMessage() {
+            const input = document.getElementById('assistantInput');
+            const text = input.value.trim();
+
+            if (!text || isAiTyping) return;
+
+            addUserMessage(text);
+            input.value = '';
+            chatHistory.push({ role: 'user', content: text });
+
+            isAiTyping = true;
+            addTypingIndicator();
+
+            try {
+                const result = await fetch('/api/medical-assistant', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        question: text,
+                        history: chatHistory.slice(-10) // 只传最近10条对话
+                    })
+                }).then(res => res.json());
+
+                removeTypingIndicator();
+
+                if (result.success) {
+                    addAiMessage(result.answer);
+                    chatHistory.push({ role: 'assistant', content: result.answer });
+                } else {
+                    addAiMessage('抱歉，服务出现问题，请稍后再试。');
+                }
+            } catch (e) {
+                removeTypingIndicator();
+                addAiMessage('网络错误，请检查网络连接后重试。');
+            }
+
+            isAiTyping = false;
+        }
+
+        async function sendQuickQuestion(question) {
+            const input = document.getElementById('assistantInput');
+            input.value = question;
+            await sendAssistantMessage();
+        }
+
+        // 回车发送消息
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('assistantInput');
+            if (input) {
+                input.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendAssistantMessage();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
